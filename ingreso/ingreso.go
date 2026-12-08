@@ -1,14 +1,18 @@
 package ingreso
 
-// procedenciasPermitidas contiene las categorias de procedencia
-// autorizadas para registrar el ingreso de un cadaver.
+import (
+	"fmt"
+	"strings"
+)
+
+// procedenciasPermitidas contiene las categorias autorizadas.
 var procedenciasPermitidas = []string{
 	"MUERTE_VIOLENTA",
 	"TRANSITO",
 	"HOSPITALARIO",
 }
 
-// fasesSistema representa las seis areas que integran el SGIM.
+// fasesSistema representa las seis areas del SGIM.
 var fasesSistema = [6]string{
 	"Ingreso",
 	"Necroidentificacion",
@@ -18,24 +22,119 @@ var fasesSistema = [6]string{
 	"Entrega",
 }
 
-// ingresos almacena los registros de ingreso identificados
-// mediante el codigo unico de cada caso.
-var ingresos = make(map[string]string)
+// Ingreso representa la informacion de ingreso de un cadaver.
+type Ingreso struct {
+	codigoCaso               string
+	referenciaIdentificacion string
+	fechaIngreso             string
+	procedencia              string
+	estado                   string
+}
 
-// RegistrarIngreso registra el ingreso de un cadaver.
+// ingresos almacena los registros mediante el codigo del caso.
+var ingresos = make(map[string]*Ingreso)
+
+// validarProcedencia comprueba que la procedencia este autorizada.
+func validarProcedencia(procedencia string) bool {
+	for _, permitida := range procedenciasPermitidas {
+		if procedencia == permitida {
+			return true
+		}
+	}
+	return false
+}
+
+// actualizarEstado modifica el estado de un ingreso.
+func (i *Ingreso) actualizarEstado(nuevoEstado string) error {
+	if nuevoEstado != "EN_NECROIDENTIFICACION" {
+		return fmt.Errorf("estado no permitido")
+	}
+
+	if i.estado != "INGRESADO" {
+		return fmt.Errorf("el ingreso no se encuentra en estado INGRESADO")
+	}
+
+	i.estado = nuevoEstado
+	return nil
+}
+
+// generarResumen construye un resumen del ingreso.
+func (i *Ingreso) generarResumen() string {
+	return fmt.Sprintf(
+		"Codigo: %s\nReferencia: %s\nFecha: %s\nProcedencia: %s\nEstado: %s",
+		i.codigoCaso,
+		i.referenciaIdentificacion,
+		i.fechaIngreso,
+		i.procedencia,
+		i.estado,
+	)
+}
+
+// RegistrarIngreso registra un nuevo ingreso.
 func RegistrarIngreso(codigoCaso, referenciaIdentificacion, fechaIngreso, procedencia string) error {
 
+	codigoCaso = strings.TrimSpace(codigoCaso)
+	referenciaIdentificacion = strings.TrimSpace(referenciaIdentificacion)
+	fechaIngreso = strings.TrimSpace(fechaIngreso)
+	procedencia = strings.TrimSpace(procedencia)
+
+	if codigoCaso == "" || referenciaIdentificacion == "" || fechaIngreso == "" {
+		return fmt.Errorf("todos los campos son obligatorios")
+	}
+
+	if !validarProcedencia(procedencia) {
+		return fmt.Errorf("procedencia no autorizada")
+	}
+
+	if _, existe := ingresos[codigoCaso]; existe {
+		return fmt.Errorf("el codigo de caso ya esta registrado")
+	}
+
+	nuevoIngreso := &Ingreso{
+		codigoCaso:               codigoCaso,
+		referenciaIdentificacion: referenciaIdentificacion,
+		fechaIngreso:             fechaIngreso,
+		procedencia:              procedencia,
+		estado:                   "INGRESADO",
+	}
+
+	ingresos[codigoCaso] = nuevoIngreso
+
 	return nil
 }
 
-// ConsultarIngreso permite consultar un ingreso.
+// ConsultarIngreso permite consultar un ingreso registrado.
 func ConsultarIngreso(codigoCaso string) (string, error) {
 
-	return "", nil
+	codigoCaso = strings.TrimSpace(codigoCaso)
+
+	ingreso, existe := ingresos[codigoCaso]
+	if !existe {
+		return "", fmt.Errorf("no se encontro el ingreso")
+	}
+
+	return ingreso.generarResumen(), nil
 }
 
-// ActualizarEstadoIngreso modifica el estado del ingreso.
+// ActualizarEstadoIngreso modifica el estado de un ingreso.
 func ActualizarEstadoIngreso(codigoCaso, nuevoEstado string) error {
 
-	return nil
+	codigoCaso = strings.TrimSpace(codigoCaso)
+	nuevoEstado = strings.TrimSpace(nuevoEstado)
+
+	ingreso, existe := ingresos[codigoCaso]
+	if !existe {
+		return fmt.Errorf("no se encontro el ingreso")
+	}
+
+	return ingreso.actualizarEstado(nuevoEstado)
+}
+
+// ServicioConsulta permite consultar ingresos desde otros paquetes.
+type ServicioConsulta struct{}
+
+// ConsultarIngreso implementa el metodo requerido por la interfaz
+// del paquete necroidentificacion.
+func (s ServicioConsulta) ConsultarIngreso(codigoCaso string) (string, error) {
+	return ConsultarIngreso(codigoCaso)
 }
