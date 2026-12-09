@@ -44,17 +44,33 @@ func validarProcedencia(procedencia string) bool {
 	return false
 }
 
-// actualizarEstado modifica el estado de un ingreso.
+// actualizarEstado permite avanzar unicamente a la siguiente etapa.
 func (i *Ingreso) actualizarEstado(nuevoEstado string) error {
-	if nuevoEstado != "EN_NECROIDENTIFICACION" {
-		return fmt.Errorf("estado no permitido")
+
+	transicionesPermitidas := map[string]string{
+		"INGRESADO":              "EN_NECROIDENTIFICACION",
+		"EN_NECROIDENTIFICACION": "EN_AUTOPSIAS",
+		"EN_AUTOPSIAS":           "EN_DOCUMENTACION",
+		"EN_DOCUMENTACION":       "EN_TANATOPRAXIA",
+		"EN_TANATOPRAXIA":        "EN_ENTREGA",
+		"EN_ENTREGA":             "ENTREGADO",
 	}
 
-	if i.estado != "INGRESADO" {
-		return fmt.Errorf("el ingreso no se encuentra en estado INGRESADO")
+	siguienteEstado, existe := transicionesPermitidas[i.estado]
+
+	if !existe {
+		return fmt.Errorf("el caso no admite nuevas transiciones")
+	}
+
+	if nuevoEstado != siguienteEstado {
+		return fmt.Errorf(
+			"transicion no permitida: el siguiente estado debe ser %s",
+			siguienteEstado,
+		)
 	}
 
 	i.estado = nuevoEstado
+
 	return nil
 }
 
@@ -71,7 +87,12 @@ func (i *Ingreso) generarResumen() string {
 }
 
 // RegistrarIngreso registra un nuevo ingreso.
-func RegistrarIngreso(codigoCaso, referenciaIdentificacion, fechaIngreso, procedencia string) error {
+func RegistrarIngreso(
+	codigoCaso,
+	referenciaIdentificacion,
+	fechaIngreso,
+	procedencia string,
+) error {
 
 	codigoCaso = strings.TrimSpace(codigoCaso)
 	referenciaIdentificacion = strings.TrimSpace(referenciaIdentificacion)
